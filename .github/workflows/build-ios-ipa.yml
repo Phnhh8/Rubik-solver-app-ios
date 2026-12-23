@@ -6,29 +6,51 @@ on:
     branches:
       - main
 
+concurrency:
+  group: build-ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-ios-ipa:
-    runs-on: macos-latest
+    runs-on: macos-15
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
 
-      - name: Install dependencies
-        run: npm install
+      - name: Cache npm dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package.json') }}
+          restore-keys: |
+            npm-${{ runner.os }}-
 
-      - name: Build web app & sync Capacitor iOS
+      - name: Cache Swift packages (SPM)
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/SourcePackages
+            ~/Library/Caches/org.swift.swiftpm
+          key: spm-${{ runner.os }}-${{ hashFiles('ios/App/CapApp-SPM/Package.swift') }}
+          restore-keys: |
+            spm-${{ runner.os }}-
+
+      - name: Install dependencies & sync web bundle
         run: |
+          npm install --no-audit --no-fund --prefer-offline
           npm run build
-          npx cap sync ios
+          npx cap copy ios
 
-      - name: Archive unsigned iOS app with Xcode
+      - name: Build unsigned iOS app (fast mode)
         run: |
           mkdir -p build
           xcodebuild \
@@ -37,22 +59,32 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
-            -archivePath build/App.xcarchive \
-            archive \
+            -derivedDataPath build/DerivedData \
+            -clonedSourcePackagesDirPath build/SourcePackages \
+            -jobs "$(sysctl -n hw.ncpu)" \
+            -quiet \
+            build \
+            ARCHS=arm64 \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            DEBUG_INFORMATION_FORMAT=dwarf \
+            GCC_GENERATE_DEBUGGING_SYMBOLS=NO \
+            SWIFT_COMPILATION_MODE=singlefile \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY=""
 
       - name: Package .ipa
         run: |
+          rm -rf build/Payload build/Rubik-3x3-Solver-unsigned.ipa
           mkdir -p build/Payload
-          cp -r build/App.xcarchive/Products/Applications/App.app build/Payload/
+          cp -r build/DerivedData/Build/Products/Release-iphoneos/App.app build/Payload/
           cd build
-          zip -r Rubik-3x3-Solver-unsigned.ipa Payload
+          zip -qry -1 Rubik-3x3-Solver-unsigned.ipa Payload
 
       - name: Upload .ipa artifact
         uses: actions/upload-artifact@v4
         with:
           name: Rubik-3x3-Solver-IPA
           path: build/Rubik-3x3-Solver-unsigned.ipa
+          compression-level: 0
           retention-days: 30
