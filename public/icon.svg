@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="112" fill="#0f172a"/>
+  <g transform="translate(86, 86)">
+    <!-- Isometric Rubik's cube silhouette -->
+    <polygon points="170,12 316,96 316,264 170,348 24,264 24,96" fill="#020617" stroke="#1e293b" stroke-width="6" stroke-linejoin="round"/>
+    <!-- Top face (White / light slate) -->
+    <polygon points="170,22 214,47 170,73 126,47" fill="#f8fafc"/>
+    <polygon points="118,52 162,78 118,104 74,78" fill="#facc15"/>
+    <polygon points="222,52 266,78 222,104 178,78" fill="#f8fafc"/>
+    <polygon points="170,83 214,109 170,135 126,109" fill="#38bdf8"/>
+    <polygon points="66,83 110,109 66,135 34,116 34,102" fill="#f8fafc"/>
+    <polygon points="274,83 306,102 306,116 274,135 230,109" fill="#facc15"/>
+    <polygon points="118,114 162,140 118,166 74,140" fill="#f8fafc"/>
+    <polygon points="222,114 266,140 222,166 178,140" fill="#ef4444"/>
+    <polygon points="170,144 214,170 170,196 126,170" fill="#f8fafc"/>
+    <!-- Left face (Blue & Orange) -->
+    <polygon points="34,114 78,140 78,186 34,160" fill="#2563eb"/>
+    <polygon points="86,145 130,171 130,217 86,191" fill="#f97316"/>
+    <polygon points="138,175 164,190 164,237 138,221" fill="#2563eb"/>
+    <polygon points="34,170 78,196 78,242 34,216" fill="#f8fafc"/>
+    <polygon points="86,201 130,227 130,273 86,247" fill="#2563eb"/>
+    <polygon points="138,231 164,246 164,293 138,277" fill="#22c55e"/>
+    <polygon points="34,226 78,252 78,284 34,258" fill="#2563eb"/>
+    <polygon points="86,257 130,283 130,315 86,289" fill="#facc15"/>
+    <polygon points="138,287 164,302 164,335 138,319" fill="#2563eb"/>
+    <!-- Right face (Red & Green) -->
+    <polygon points="306,114 262,140 262,186 306,160" fill="#ef4444"/>
+    <polygon points="254,145 210,171 210,217 254,191" fill="#22c55e"/>
+    <polygon points="202,175 176,190 176,237 202,221" fill="#ef4444"/>
+    <polygon points="306,170 262,196 262,242 306,216" fill="#f97316"/>
+    <polygon points="254,201 210,227 210,273 254,247" fill="#ef4444"/>
+    <polygon points="202,231 176,246 176,293 202,277" fill="#facc15"/>
+    <polygon points="306,226 262,252 262,284 306,258" fill="#22c55e"/>
+    <polygon points="254,257 210,283 210,315 254,289" fill="#ef4444"/>
+    <polygon points="202,287 176,302 176,335 202,319" fill="#f8fafc"/>
+  </g>
+</svg>
