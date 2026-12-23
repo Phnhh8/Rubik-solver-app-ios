@@ -2,6 +2,12 @@ name: Build iOS IPA
 
 on:
   workflow_dispatch:
+    inputs:
+      rebuild_web:
+        description: 'Rebuild web app before packaging (only needed after editing src/)'
+        required: false
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -13,7 +19,7 @@ concurrency:
 jobs:
   build-ios-ipa:
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
@@ -21,38 +27,39 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Check if web bundle needs rebuild
+        id: check_web
+        run: |
+          if [ "${{ inputs.rebuild_web }}" = "true" ] || [ ! -f "ios/App/App/public/index.html" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "Using pre-built web bundle in ios/App/App/public (fast path)"
+          fi
+
       - name: Set up Node.js 22
+        if: steps.check_web.outputs.build == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: Cache npm dependencies
-        uses: actions/cache@v4
-        with:
-          path: ~/.npm
-          key: npm-${{ runner.os }}-${{ hashFiles('package.json') }}
-          restore-keys: |
-            npm-${{ runner.os }}-
-
-      - name: Cache Swift packages (SPM)
-        uses: actions/cache@v4
-        with:
-          path: |
-            build/SourcePackages
-            ~/Library/Caches/org.swift.swiftpm
-          key: spm-${{ runner.os }}-${{ hashFiles('ios/App/CapApp-SPM/Package.swift') }}
-          restore-keys: |
-            spm-${{ runner.os }}-
-
-      - name: Install dependencies & sync web bundle
+      - name: Build web app & copy into iOS
+        if: steps.check_web.outputs.build == 'true'
         run: |
           npm install --no-audit --no-fund --prefer-offline
           npm run build
           npx cap copy ios
 
+      - name: Cache Swift packages (SPM)
+        uses: actions/cache@v4
+        with:
+          path: build/SourcePackages
+          key: spm-v2-${{ runner.os }}-${{ hashFiles('ios/App/CapApp-SPM/Package.swift') }}
+
       - name: Build unsigned iOS app (fast mode)
         run: |
           mkdir -p build
+          echo "::group::xcodebuild"
           xcodebuild \
             -project ios/App/App.xcodeproj \
             -scheme App \
@@ -61,17 +68,26 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath build/DerivedData \
             -clonedSourcePackagesDirPath build/SourcePackages \
+            -skipPackagePluginValidation \
             -jobs "$(sysctl -n hw.ncpu)" \
-            -quiet \
             build \
             ARCHS=arm64 \
             COMPILER_INDEX_STORE_ENABLE=NO \
             DEBUG_INFORMATION_FORMAT=dwarf \
             GCC_GENERATE_DEBUGGING_SYMBOLS=NO \
+            GCC_OPTIMIZATION_LEVEL=0 \
             SWIFT_COMPILATION_MODE=singlefile \
+            SWIFT_OPTIMIZATION_LEVEL=-Onone \
+            ENABLE_BITCODE=NO \
+            VALIDATE_PRODUCT=NO \
+            COPY_PHASE_STRIP=NO \
+            STRIP_INSTALLED_PRODUCT=NO \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
+            CODE_SIGN_IDENTITY="" \
+          | grep -E "(Building|Compiling|Linking|Fetching|Cloning|Resolved|BUILD |error:|warning:)" || true
+          echo "::endgroup::"
+          test -d build/DerivedData/Build/Products/Release-iphoneos/App.app
 
       - name: Package .ipa
         run: |
@@ -79,7 +95,8 @@ jobs:
           mkdir -p build/Payload
           cp -r build/DerivedData/Build/Products/Release-iphoneos/App.app build/Payload/
           cd build
-          zip -qry -1 Rubik-3x3-Solver-unsigned.ipa Payload
+          zip -qry -0 Rubik-3x3-Solver-unsigned.ipa Payload
+          ls -lh Rubik-3x3-Solver-unsigned.ipa
 
       - name: Upload .ipa artifact
         uses: actions/upload-artifact@v4
