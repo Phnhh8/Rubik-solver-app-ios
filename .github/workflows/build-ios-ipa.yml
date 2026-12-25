@@ -103,9 +103,12 @@ jobs:
         run: |
           rm -rf build/Payload build/Rubik-3x3-Solver-unsigned.ipa
           mkdir -p build/Payload
-          cp -r build/DerivedData/Build/Products/Release-iphoneos/App.app build/Payload/
+          ditto build/DerivedData/Build/Products/Release-iphoneos/App.app build/Payload/App.app
+          find build/Payload/App.app -name "_CodeSignature" -type d -exec rm -rf {} +
+          find build/Payload/App.app -name "embedded.mobileprovision" -type f -delete
+          chmod +x build/Payload/App.app/App
           cd build
-          zip -qry -0 Rubik-3x3-Solver-unsigned.ipa Payload
+          zip -qry Rubik-3x3-Solver-unsigned.ipa Payload
           ls -lh Rubik-3x3-Solver-unsigned.ipa
 
       - name: Upload .ipa artifact
